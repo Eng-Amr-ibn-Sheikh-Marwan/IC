@@ -2,13 +2,18 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>محاكي الدوائر الرقمية - عمرو بن الشيخ مروان</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #0f172a; color: #f8fafc; overflow: hidden; }
-        canvas { touch-action: none; cursor: crosshair; }
+        /* السماح بالتمرير داخل حاوية الكانفاس */
+        #canvas-container { touch-action: pan-x pan-y; }
+        canvas { cursor: crosshair; }
+        .mode-pan canvas { cursor: grab !important; }
+        .mode-pan canvas:active { cursor: grabbing !important; }
+        
         .tool-btn { transition: all 0.2s; }
         .tool-btn.active { background-color: #3b82f6; color: white; border-color: #2563eb; }
         .custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -31,50 +36,59 @@
         th { background-color: #1e293b; color: #93c5fd; }
     </style>
 </head>
-<body class="h-screen flex flex-col pb-8 relative">
+<body class="h-screen flex flex-col pb-8 relative text-sm md:text-base">
 
-    <header class="bg-slate-900 border-b border-slate-700 p-3 flex flex-wrap items-center justify-between gap-4 z-20 shadow-xl">
+    <!-- شريط الأدوات -->
+    <header class="bg-slate-900 border-b border-slate-700 p-2 md:p-3 flex flex-wrap items-center justify-between gap-2 md:gap-4 z-20 shadow-xl">
         <div class="flex items-center gap-2">
-            <i class="fas fa-microchip text-blue-400 text-2xl"></i>
-            <h1 class="text-xl font-bold text-white">محاكي الدوائر الرقمية</h1>
+            <i class="fas fa-microchip text-blue-400 text-xl md:text-2xl"></i>
+            <h1 class="text-lg md:text-xl font-bold text-white">محاكي الدوائر الرقمية</h1>
         </div>
         
-        <div class="flex gap-2 flex-wrap items-center bg-slate-800 p-2 rounded-lg border border-slate-700">
-            <button onclick="setMode('select')" id="btn-select" class="tool-btn px-3 py-1.5 border border-slate-600 rounded text-slate-300 hover:bg-slate-700" title="تحديد عنصر">
+        <div class="flex gap-1 md:gap-2 flex-wrap items-center bg-slate-800 p-1.5 md:p-2 rounded-lg border border-slate-700 overflow-x-auto">
+            <button onclick="setMode('pan')" id="btn-pan" class="tool-btn px-2 md:px-3 py-1.5 border border-slate-600 rounded text-slate-300 hover:bg-slate-700" title="تحريك اللوحة">
+                <i class="fas fa-hand-paper text-indigo-400"></i> <span class="hidden sm:inline">تحريك</span>
+            </button>
+            <button onclick="setMode('select')" id="btn-select" class="tool-btn px-2 md:px-3 py-1.5 border border-slate-600 rounded text-slate-300 hover:bg-slate-700" title="تحديد عنصر">
                 <i class="fas fa-mouse-pointer"></i>
             </button>
-            <button onclick="setMode('wire')" id="btn-wire" class="tool-btn active px-3 py-1.5 border border-slate-600 rounded text-slate-300 hover:bg-slate-700" title="رسم سلك">
-                <i class="fas fa-wave-square text-green-400"></i> سلك
+            <button onclick="setMode('wire')" id="btn-wire" class="tool-btn active px-2 md:px-3 py-1.5 border border-slate-600 rounded text-slate-300 hover:bg-slate-700" title="رسم سلك">
+                <i class="fas fa-wave-square text-green-400"></i> <span class="hidden sm:inline">سلك</span>
             </button>
-            <button onclick="setMode('led')" id="btn-led" class="tool-btn px-3 py-1.5 border border-slate-600 rounded text-slate-300 hover:bg-slate-700" title="إضافة لمبة">
-                <i class="far fa-lightbulb text-yellow-400"></i> لمبة
+            <button onclick="setMode('led')" id="btn-led" class="tool-btn px-2 md:px-3 py-1.5 border border-slate-600 rounded text-slate-300 hover:bg-slate-700" title="إضافة لمبة">
+                <i class="far fa-lightbulb text-yellow-400"></i> <span class="hidden sm:inline">لمبة</span>
             </button>
             
-            <div class="w-px h-8 bg-slate-600 mx-2"></div>
+            <div class="w-px h-6 md:h-8 bg-slate-600 mx-1 md:mx-2"></div>
             
-            <button onclick="openIcModal()" class="tool-btn px-4 py-1.5 bg-blue-600 hover:bg-blue-700 border border-blue-500 rounded text-white font-bold flex items-center gap-2">
-                <i class="fas fa-plus-circle"></i> مكتبة الـ IC
+            <button onclick="openIcModal()" class="tool-btn px-2 md:px-4 py-1.5 bg-blue-600 hover:bg-blue-700 border border-blue-500 rounded text-white font-bold flex items-center gap-1 md:gap-2">
+                <i class="fas fa-plus-circle"></i> <span class="hidden sm:inline">مكتبة الـ IC</span><span class="sm:hidden">IC</span>
             </button>
 
-            <div class="w-px h-8 bg-slate-600 mx-2"></div>
+            <div class="w-px h-6 md:h-8 bg-slate-600 mx-1 md:mx-2"></div>
 
-            <button onclick="setMode('delete')" id="btn-delete" class="tool-btn px-3 py-1.5 border border-red-900 rounded text-red-400 hover:bg-red-900/50" title="مسح عنصر">
-                <i class="fas fa-eraser"></i> مسح
+            <button onclick="setMode('delete')" id="btn-delete" class="tool-btn px-2 md:px-3 py-1.5 border border-red-900 rounded text-red-400 hover:bg-red-900/50" title="مسح عنصر">
+                <i class="fas fa-eraser"></i> <span class="hidden sm:inline">مسح</span>
             </button>
-            <button onclick="clearAll()" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 rounded text-white shadow-lg ml-2" title="تفريغ اللوحة">
-                <i class="fas fa-trash"></i> مسح الكل
+            <button onclick="clearAll()" class="px-2 md:px-3 py-1.5 bg-red-600 hover:bg-red-700 rounded text-white shadow-lg md:ml-2" title="تفريغ اللوحة">
+                <i class="fas fa-trash"></i>
             </button>
         </div>
     </header>
 
-    <div class="flex flex-1 overflow-hidden">
+    <!-- منطقة العمل الرئيسية -->
+    <div class="flex flex-col lg:flex-row flex-1 overflow-hidden">
+        
+        <!-- الكانفاس (منطقة الرسم) -->
         <main class="flex-1 relative overflow-auto custom-scrollbar bg-slate-800" id="canvas-container">
             <canvas id="circuitCanvas" class="block"></canvas>
         </main>
 
-        <aside class="w-96 bg-slate-900 border-l border-slate-700 flex flex-col z-10 shadow-2xl flex-shrink-0">
+        <!-- اللوحة الجانبية (تصبح سفلية في التابلت والهواتف) -->
+        <aside class="w-full lg:w-96 h-[40vh] lg:h-auto overflow-y-auto custom-scrollbar bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-700 flex flex-col z-10 shadow-2xl flex-shrink-0">
+            <!-- البطارية -->
             <div class="p-4 border-b border-slate-700 bg-slate-800/50">
-                <h3 class="text-lg font-bold text-white mb-2"><i class="fas fa-car-battery text-blue-400"></i> مصدر الطاقة</h3>
+                <h3 class="text-base md:text-lg font-bold text-white mb-2"><i class="fas fa-car-battery text-blue-400"></i> مصدر الطاقة</h3>
                 <div class="flex items-center justify-between mb-2">
                     <span class="text-slate-300">الجهد (Voltage):</span>
                     <div class="flex items-center gap-2">
@@ -84,8 +98,9 @@
                 </div>
             </div>
 
+            <!-- الخصائص -->
             <div class="p-4 border-b border-slate-700" id="properties-panel">
-                <h3 class="text-lg font-bold text-slate-400 mb-2"><i class="fas fa-sliders-h"></i> الخصائص</h3>
+                <h3 class="text-base md:text-lg font-bold text-slate-400 mb-2"><i class="fas fa-sliders-h"></i> الخصائص</h3>
                 <div id="no-selection-msg" class="text-sm text-slate-500 italic">قم بتحديد سلك أو لمبة لتغيير خصائصه.</div>
                 
                 <div id="item-editor" class="hidden flex flex-col gap-3">
@@ -101,8 +116,9 @@
                 </div>
             </div>
 
-            <div class="flex-1 overflow-auto p-4 custom-scrollbar flex flex-col gap-4">
-                <h3 class="text-lg font-bold text-white"><i class="fas fa-microscope text-green-400"></i> تحليل التجربة</h3>
+            <!-- التحليل وجداول الحقيقة -->
+            <div class="flex-1 p-4 flex flex-col gap-4">
+                <h3 class="text-base md:text-lg font-bold text-white"><i class="fas fa-microscope text-green-400"></i> تحليل التجربة</h3>
                 
                 <div id="error-box" class="hidden border border-red-500 bg-red-900/20 rounded-lg p-3">
                     <div class="flex items-center gap-2 text-red-400 font-bold mb-1">
@@ -115,26 +131,27 @@
                     لا توجد شرائح IC على اللوحة حالياً. قم بإضافة شريحة لتوقع نتيجة التجربة.
                 </div>
 
-                <div id="truth-tables-container" class="flex flex-col gap-4 mt-2">
+                <div id="truth-tables-container" class="flex flex-col gap-4 mt-2 pb-4">
                 </div>
             </div>
         </aside>
     </div>
 
-    <footer class="absolute bottom-0 w-full bg-slate-900 border-t border-slate-800 text-center py-1.5 z-30">
-        <p class="text-slate-400 text-sm font-semibold tracking-wide shadow-text">
+    <footer class="absolute bottom-0 w-full bg-slate-900 border-t border-slate-800 text-center py-1 md:py-1.5 z-30">
+        <p class="text-slate-400 text-xs md:text-sm font-semibold tracking-wide shadow-text">
             تم التطوير بواسطة <span class="text-blue-400">عمرو بن الشيخ مروان</span>
         </p>
     </footer>
 
-    <div id="ic-modal" class="fixed inset-0 bg-black/70 hidden flex justify-center items-center z-50 backdrop-blur-sm transition-opacity">
-        <div class="bg-slate-800 border border-slate-600 rounded-xl shadow-2xl w-3/4 max-w-4xl max-h-[80vh] flex flex-col">
+    <!-- نافذة اختيار الـ IC -->
+    <div id="ic-modal" class="fixed inset-0 bg-black/70 hidden flex justify-center items-center z-50 backdrop-blur-sm transition-opacity p-4">
+        <div class="bg-slate-800 border border-slate-600 rounded-xl shadow-2xl w-full md:w-3/4 max-w-4xl max-h-[90vh] flex flex-col">
             <div class="p-4 border-b border-slate-700 flex justify-between items-center bg-slate-900 rounded-t-xl">
-                <h2 class="text-xl font-bold text-white"><i class="fas fa-layer-group text-blue-400"></i> مكتبة الشرائح (ICs)</h2>
-                <button onclick="closeIcModal()" class="text-slate-400 hover:text-red-400 text-2xl">&times;</button>
+                <h2 class="text-lg md:text-xl font-bold text-white"><i class="fas fa-layer-group text-blue-400"></i> مكتبة الشرائح (ICs)</h2>
+                <button onclick="closeIcModal()" class="text-slate-400 hover:text-red-400 text-2xl md:text-3xl">&times;</button>
             </div>
             
-            <div class="p-4 overflow-y-auto custom-scrollbar flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="p-4 overflow-y-auto custom-scrollbar flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <script>
                     const availableICs = [
                         { code: '7408', name: 'AND Gates', desc: 'تخرج 1 فقط إذا كان كلا المدخلين 1.' },
@@ -180,10 +197,10 @@
         const container = document.getElementById('canvas-container');
 
         const PITCH = 20; 
-        const COLS = 60; // تمت زيادة الأعمدة إلى 60 لتطابق الصورة الحقيقية
-        let BOARD_X = 150; 
+        const COLS = 60; // 60 عمود لتطابق الواقع
+        let BOARD_X = 120; 
         let BOARD_Y = 100;
-        const BATT_X = 20;
+        const BATT_X = 10;
         const BATT_Y = 150;
 
         let holes = [];
@@ -215,12 +232,14 @@
             const savedWires = wires.map(w => ({ id1: w.h1.id, id2: w.h2.id, color: w.color }));
             const savedLeds = leds.map(l => ({ id1: l.h1.id, id2: l.h2.id, color: l.color, isRGB: l.isRGB, isOn: l.isOn }));
 
-            // عرض الكانفاس يتمدد ليحتوي 60 عمود
-            canvas.width = Math.max(container.clientWidth, COLS * PITCH + 200);
-            canvas.height = Math.max(container.clientHeight, 600);
+            // ضمان عرض كافٍ للوحة لعدم تشويهها على شاشات التابلت
+            const requiredWidth = (COLS * PITCH) + 160; 
+            canvas.width = Math.max(container.clientWidth, requiredWidth);
+            canvas.height = Math.max(container.clientHeight, 500);
             
-            BOARD_X = Math.max(120, (canvas.width - (COLS * PITCH)) / 2); 
-            BOARD_Y = canvas.height / 2 - 150;
+            // توسيط أفقي إذا كان العرض كبيراً، أو بدء من هامش ثابت
+            BOARD_X = Math.max(100, (canvas.width - (COLS * PITCH)) / 2); 
+            BOARD_Y = Math.max(50, canvas.height / 2 - 150);
             
             initBoard();
 
@@ -266,8 +285,8 @@
             addRow('power_bottom', true, '+', 'red2');
             addRow('power_bottom', true, '-', 'blue2');
 
-            holes.push({ x: BATT_X + 60, y: BATT_Y + 20, isPower: true, sign: '+', id: 'batt_plus', isBattery: true });
-            holes.push({ x: BATT_X + 60, y: BATT_Y + 80, isPower: true, sign: '-', id: 'batt_minus', isBattery: true });
+            holes.push({ x: BATT_X + 40, y: BATT_Y + 20, isPower: true, sign: '+', id: 'batt_plus', isBattery: true });
+            holes.push({ x: BATT_X + 40, y: BATT_Y + 80, isPower: true, sign: '-', id: 'batt_minus', isBattery: true });
         }
 
         function openIcModal() { document.getElementById('ic-modal').classList.remove('hidden'); }
@@ -284,6 +303,11 @@
             document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
             if(document.getElementById(`btn-${mode}`)) {
                 document.getElementById(`btn-${mode}`).classList.add('active');
+            }
+            if(mode === 'pan') {
+                document.body.classList.add('mode-pan');
+            } else {
+                document.body.classList.remove('mode-pan');
             }
             if(mode !== 'select') hidePropertiesPanel();
             if(mode !== 'ic') selectedIcToPlace = null;
@@ -305,7 +329,7 @@
             wires.forEach(w => drawWire(w.h1, w.h2, w.color, w === selectedItem));
             leds.forEach(l => drawLED(l.h1, l.h2, l, l === selectedItem));
 
-            if (pendingHole) {
+            if (pendingHole && currentMode !== 'pan') {
                 if (currentMode === 'wire') drawWire(pendingHole, mousePos, '#a1a1aa', false, true);
                 if (currentMode === 'led') drawLED(pendingHole, mousePos, {color: '#ef4444', isRGB: false, isOn: true}, false, true);
             }
@@ -319,9 +343,9 @@
 
         function drawBreadboard() {
             ctx.fillStyle = '#f8fafc';
-            ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 15;
+            ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 15; ctx.shadowOffsetY = 10;
             ctx.beginPath();
-            ctx.roundRect(BOARD_X - 30, BOARD_Y - 30, COLS * PITCH + 60, holes[holes.length-3].y - BOARD_Y + 60, 10);
+            ctx.roundRect(BOARD_X - 20, BOARD_Y - 25, COLS * PITCH + 40, holes[holes.length-3].y - BOARD_Y + 50, 10);
             ctx.fill();
             ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 
@@ -332,17 +356,15 @@
             ctx.fillStyle = '#cbd5e1';
             ctx.fillRect(BOARD_X - 10, trenchY - 5, COLS * PITCH + 20, 10);
 
-            // دالة لرسم خطوط الطاقة مقسومة من المنتصف لتعطي شكل القطع
+            // خطوط الطاقة مقسومة
             const drawSplitLine = (y, color) => {
                 ctx.strokeStyle = color; ctx.lineWidth = 3;
-                
-                // النصف الأيسر (من العمود 0 إلى قبل المنتصف)
+                // النصف الأيسر
                 ctx.beginPath(); 
                 ctx.moveTo(BOARD_X - 10, y); 
                 ctx.lineTo(BOARD_X + (COLS/2 - 1)*PITCH + 5, y); 
                 ctx.stroke();
-                
-                // النصف الأيمن (من المنتصف إلى العمود الأخير)
+                // النصف الأيمن
                 ctx.beginPath(); 
                 ctx.moveTo(BOARD_X + (COLS/2)*PITCH - 5, y); 
                 ctx.lineTo(BOARD_X + (COLS-1)*PITCH + 10, y); 
@@ -357,7 +379,6 @@
             drawSplitLine(bottomRedRow.y - 12, '#ef4444'); 
             drawSplitLine(bottomBlueRow.y - 12, '#3b82f6'); 
 
-            // رسم حرف W في منطقة الانفصال (المنتصف) كما في الصورة
             ctx.fillStyle = '#cbd5e1'; 
             ctx.font = 'bold 16px Arial'; 
             ctx.textAlign = 'center';
@@ -385,19 +406,19 @@
 
         function drawBattery() {
             ctx.fillStyle = '#1e293b'; ctx.beginPath();
-            ctx.roundRect(BATT_X, BATT_Y, 80, 100, 8); ctx.fill();
+            ctx.roundRect(BATT_X, BATT_Y, 70, 100, 8); ctx.fill();
             ctx.strokeStyle = '#475569'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 16px Arial';
-            ctx.fillText('POWER', BATT_X + 40, BATT_Y - 10);
+            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 14px Arial';
+            ctx.fillText('POWER', BATT_X + 35, BATT_Y - 10);
             const v = document.getElementById('battery-voltage').value;
             
             ctx.fillStyle = v > 0 ? '#10b981' : '#ef4444'; 
-            ctx.fillText(`${v}V`, BATT_X + 40, BATT_Y + 55);
+            ctx.fillText(`${v}V`, BATT_X + 35, BATT_Y + 55);
             
-            ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(BATT_X + 60, BATT_Y + 20, 8, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.fillText('+', BATT_X + 30, BATT_Y + 25);
-            ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.arc(BATT_X + 60, BATT_Y + 80, 8, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle = '#fff'; ctx.fillText('-', BATT_X + 30, BATT_Y + 85);
+            ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(BATT_X + 40, BATT_Y + 20, 8, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Arial'; ctx.fillText('+', BATT_X + 20, BATT_Y + 25);
+            ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.arc(BATT_X + 40, BATT_Y + 80, 8, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.fillText('-', BATT_X + 20, BATT_Y + 85);
         }
 
         function drawWire(p1, p2, color, isSelected = false, isGhost = false) {
@@ -411,7 +432,6 @@
             
             ctx.strokeStyle = color; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
             ctx.globalAlpha = isGhost ? 0.5 : 1; 
-            
             ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 4;
             ctx.stroke(); 
             ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
@@ -468,7 +488,6 @@
             
             const rowE = holes.find(h => h.id.includes('terminal_top_E'));
             const rowF = holes.find(h => h.id.includes('terminal_bottom_F'));
-            
             const startY = rowE.y; 
             const height = rowF.y - rowE.y; 
             
@@ -501,28 +520,49 @@
             ctx.globalAlpha = 1;
         }
 
-        canvas.addEventListener('mousemove', (e) => {
+        // --- دعم دمج الفأرة واللمس (Mouse & Touch Events) ---
+        function getPos(e) {
             const rect = canvas.getBoundingClientRect();
-            mousePos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-            hoveredHole = holes.find(h => Math.hypot(h.x - mousePos.x, h.y - mousePos.y) < 10);
-        });
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            }
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
 
-        canvas.addEventListener('mousedown', (e) => {
-            if (e.button !== 0) return;
+        function handleMove(e) {
+            // منع التمرير الطبيعي للشاشة فقط إذا كنا في وضع الرسم والتوصيل لعدم إزعاج المستخدم
+            if (currentMode !== 'pan' && pendingHole) {
+                if(e.cancelable) e.preventDefault();
+            }
+            
+            mousePos = getPos(e);
+            // تكبير مساحة الاستهداف لتناسب الإصبع (20 بكسل بدلاً من 10)
+            hoveredHole = holes.find(h => Math.hypot(h.x - mousePos.x, h.y - mousePos.y) < 20);
+        }
+
+        function handleDown(e) {
+            if (e.button !== undefined && e.button !== 0) return;
+            if (currentMode === 'pan') return; // في وضع التحريك لا نتفاعل مع الثقوب
+            
+            mousePos = getPos(e);
+            hoveredHole = holes.find(h => Math.hypot(h.x - mousePos.x, h.y - mousePos.y) < 20);
 
             if (currentMode === 'select') {
                 selectedItem = null;
                 const clickedLed = leds.find(l => {
                     const midX = (l.h1.x + l.h2.x)/2; const midY = Math.min(l.h1.y, l.h2.y) - 30;
-                    return Math.hypot(midX - mousePos.x, midY - mousePos.y) < 15;
+                    return Math.hypot(midX - mousePos.x, midY - mousePos.y) < 25;
                 });
                 if (clickedLed) { selectedItem = clickedLed; showPropertiesPanel('led'); return; } 
                 
                 const clickedWire = wires.find(w => {
                     const midX = (w.h1.x + w.h2.x) / 2; const midY = (w.h1.y + w.h2.y) / 2 - 20;
-                    return Math.hypot(midX - mousePos.x, midY - mousePos.y) < 20 ||
-                           Math.hypot(w.h1.x - mousePos.x, w.h1.y - mousePos.y) < 10 ||
-                           Math.hypot(w.h2.x - mousePos.x, w.h2.y - mousePos.y) < 10;
+                    return Math.hypot(midX - mousePos.x, midY - mousePos.y) < 30 ||
+                           Math.hypot(w.h1.x - mousePos.x, w.h1.y - mousePos.y) < 20 ||
+                           Math.hypot(w.h2.x - mousePos.x, w.h2.y - mousePos.y) < 20;
                 });
                 if(clickedWire) { selectedItem = clickedWire; showPropertiesPanel('wire'); return; } 
                 
@@ -558,8 +598,8 @@
                 }
             }
             else if (currentMode === 'delete') {
-                leds = leds.filter(l => { const midX = (l.h1.x + l.h2.x)/2; const midY = Math.min(l.h1.y, l.h2.y) - 30; return Math.hypot(midX - mousePos.x, midY - mousePos.y) > 15; });
-                wires = wires.filter(w => { const midX = (w.h1.x + w.h2.x)/2; const midY = (w.h1.y + w.h2.y)/2 - 20; return Math.hypot(midX - mousePos.x, midY - mousePos.y) > 20 && Math.hypot(w.h1.x - mousePos.x, w.h1.y - mousePos.y) > 10; });
+                leds = leds.filter(l => { const midX = (l.h1.x + l.h2.x)/2; const midY = Math.min(l.h1.y, l.h2.y) - 30; return Math.hypot(midX - mousePos.x, midY - mousePos.y) > 25; });
+                wires = wires.filter(w => { const midX = (w.h1.x + w.h2.x)/2; const midY = (w.h1.y + w.h2.y)/2 - 20; return Math.hypot(midX - mousePos.x, midY - mousePos.y) > 30 && Math.hypot(w.h1.x - mousePos.x, w.h1.y - mousePos.y) > 20; });
                 const oldIcCount = ics.length;
                 ics = ics.filter(ic => { 
                     const pins = IC_DATA[ic.code].pins; const w = (pins/2)*PITCH; const startX = BOARD_X + ic.col * PITCH; 
@@ -571,8 +611,16 @@
                 if(ics.length !== oldIcCount) updateAnalysisPanel();
                 simulateLogic();
             }
-        });
+        }
 
+        // ربط الأحداث الماوس واللمس
+        canvas.addEventListener('mousemove', handleMove);
+        canvas.addEventListener('touchmove', handleMove, { passive: false });
+        
+        canvas.addEventListener('mousedown', handleDown);
+        canvas.addEventListener('touchstart', handleDown, { passive: false });
+
+        // --- باقي دوال الواجهة والمنطق ---
         function showPropertiesPanel(type) {
             document.getElementById('no-selection-msg').classList.add('hidden'); 
             document.getElementById('item-editor').classList.remove('hidden');
@@ -618,8 +666,7 @@
             إذا تركت مدخلاً غير متصل (Floating)، سيعتبر <span class="text-red-400">خطأ / لا يوجد خرج</span> ولن تعمل البوابة.`;
 
             types.forEach(code => {
-                let html = `<div class="bg-slate-800 border border-slate-700 rounded p-2"><h4 class="text-blue-300 font-bold mb-2 text-center text-sm">جدول الحقيقة للبوابة ${code} (${IC_DATA[code].name})</h4><table>`;
-                
+                let html = `<div class="bg-slate-800 border border-slate-700 rounded p-2"><h4 class="text-blue-300 font-bold mb-2 text-center text-sm">جدول ${code}</h4><table>`;
                 if (code === '7404') {
                     html += `<tr><th>المدخل (A)</th><th>المخرج (Y)</th></tr>
                              <tr><td>0 (-)</td><td>1 (+)</td></tr>
@@ -643,10 +690,7 @@
             });
         }
 
-        function getHoleIdAt(rowType, letter, col) {
-            return holes.find(h => h.rowType === rowType && h.id.includes(`_${letter}_`) && h.col === col)?.id;
-        }
-
+        function getHoleIdAt(rowType, letter, col) { return holes.find(h => h.rowType === rowType && h.id.includes(`_${letter}_`) && h.col === col)?.id; }
         function getIcPinHoleId(ic, pinNum) {
             let colOffset = pinNum <= 7 ? pinNum - 1 : 14 - pinNum;
             let targetCol = ic.col + colOffset;
@@ -656,21 +700,16 @@
         }
 
         function simulateLogic() {
-            hideError();
-            isGlobalShortCircuit = false;
-            
-            logicStates = {};
+            hideError(); isGlobalShortCircuit = false; logicStates = {};
             holes.forEach(h => logicStates[h.id] = null); 
 
             let adj = new Map();
             const addEdge = (n1, n2) => {
-                if(!adj.has(n1)) adj.set(n1, new Set());
-                if(!adj.has(n2)) adj.set(n2, new Set());
+                if(!adj.has(n1)) adj.set(n1, new Set()); if(!adj.has(n2)) adj.set(n2, new Set());
                 adj.get(n1).add(n2); adj.get(n2).add(n1);
             };
 
-            let bTop = {}; let bBot = {};
-            let pTopMinus = []; let pTopPlus = []; let pBotPlus = []; let pBotMinus = [];
+            let bTop = {}; let bBot = {}; let pTopMinus = []; let pTopPlus = []; let pBotPlus = []; let pBotMinus = [];
 
             holes.forEach(h => {
                 if(h.rowType === 'terminal_top') { if(!bTop[h.col]) bTop[h.col] = []; bTop[h.col].push(h.id); }
@@ -684,87 +723,53 @@
             Object.values(bTop).forEach(arr => { for(let i=0; i<arr.length-1; i++) addEdge(arr[i], arr[i+1]); });
             Object.values(bBot).forEach(arr => { for(let i=0; i<arr.length-1; i++) addEdge(arr[i], arr[i+1]); });
             
-            // ربط مسارات الطاقة مع مراعاة فصل المنتصف (لا يتم التوصيل إذا كان i عند نقطة المنتصف)
             const connectPowerRail = (ids) => {
                 for(let i=0; i<ids.length-1; i++) {
-                    if (i === (COLS/2 - 1)) continue; // قطع الاتصال في المنتصف
+                    if (i === (COLS/2 - 1)) continue; // قطع الاتصال في المنتصف (حرف W)
                     addEdge(ids[i], ids[i+1]);
                 }
             };
-
-            connectPowerRail(pTopMinus);
-            connectPowerRail(pTopPlus);
-            connectPowerRail(pBotPlus);
-            connectPowerRail(pBotMinus);
-
+            connectPowerRail(pTopMinus); connectPowerRail(pTopPlus); connectPowerRail(pBotPlus); connectPowerRail(pBotMinus);
             wires.forEach(w => addEdge(w.h1.id, w.h2.id));
 
             function propagateSignals() {
-                let changed = false;
-                let queue = [];
+                let changed = false; let queue = [];
                 for(let id in logicStates) if(logicStates[id] !== null) queue.push(id);
-
                 while(queue.length > 0) {
-                    let curr = queue.shift();
-                    let val = logicStates[curr];
-                    let neighbors = adj.get(curr) || [];
+                    let curr = queue.shift(); let val = logicStates[curr]; let neighbors = adj.get(curr) || [];
                     for(let n of neighbors) {
-                        if(logicStates[n] === null) {
-                            logicStates[n] = val;
-                            queue.push(n);
-                            changed = true;
-                        } else if (logicStates[n] !== val && logicStates[n] !== null) {
-                            isGlobalShortCircuit = true; 
-                        }
+                        if(logicStates[n] === null) { logicStates[n] = val; queue.push(n); changed = true; } 
+                        else if (logicStates[n] !== val && logicStates[n] !== null) { isGlobalShortCircuit = true; }
                     }
                 }
                 return changed;
             }
 
             const volt = parseFloat(document.getElementById('battery-voltage').value);
-            if (volt > 0) {
-                logicStates['batt_plus'] = 1; 
-                logicStates['batt_minus'] = 0; 
-            } else {
-                logicStates['batt_plus'] = null; 
-                logicStates['batt_minus'] = null; 
-            }
+            if (volt > 0) { logicStates['batt_plus'] = 1; logicStates['batt_minus'] = 0; } 
+            else { logicStates['batt_plus'] = null; logicStates['batt_minus'] = null; }
 
             for(let iteration = 0; iteration < 5; iteration++) {
                 propagateSignals();
                 if(isGlobalShortCircuit) break;
-
                 let logicUpdated = false;
 
                 ics.forEach(ic => {
-                    let pin14 = logicStates[getIcPinHoleId(ic, 14)];
-                    let pin7 = logicStates[getIcPinHoleId(ic, 7)];
-
+                    let pin14 = logicStates[getIcPinHoleId(ic, 14)]; let pin7 = logicStates[getIcPinHoleId(ic, 7)];
                     if (pin14 === 1 && pin7 === 0) {
-                        
                         const applyGate = (in1, in2, outPinNum, gateLogic) => {
-                            let val1 = logicStates[getIcPinHoleId(ic, in1)];
-                            let val2 = in2 ? logicStates[getIcPinHoleId(ic, in2)] : null; 
-                            
+                            let val1 = logicStates[getIcPinHoleId(ic, in1)]; let val2 = in2 ? logicStates[getIcPinHoleId(ic, in2)] : null; 
                             let outPinId = getIcPinHoleId(ic, outPinNum);
                             
                             if (val1 === null || (in2 !== null && val2 === null)) {
-                                if (logicStates[outPinId] !== null) {
-                                    logicStates[outPinId] = null;
-                                    logicUpdated = true;
-                                }
+                                if (logicStates[outPinId] !== null) { logicStates[outPinId] = null; logicUpdated = true; }
                                 return; 
                             }
                             
                             let result = gateLogic(val1, val2);
-                            
                             if (logicStates[outPinId] !== result) {
-                                if (logicStates[outPinId] !== null && logicStates[outPinId] !== result) {
-                                   isGlobalShortCircuit = true; 
-                                } else {
-                                   logicStates[outPinId] = result; 
-                                   logicUpdated = true;
-                                }
+                                if (logicStates[outPinId] !== null && logicStates[outPinId] !== result) { isGlobalShortCircuit = true; } 
+                                else { logicStates[outPinId] = result; logicUpdated = true; }
                             }
                         };
 
@@ -774,31 +779,18 @@
                             if(ic.code === '7432') logicFn = (a,b) => a | b; 
                             if(ic.code === '7400') logicFn = (a,b) => !(a & b) ? 1 : 0; 
                             if(ic.code === '7486') logicFn = (a,b) => a ^ b; 
-
-                            applyGate(1, 2, 3, logicFn);
-                            applyGate(4, 5, 6, logicFn);
-                            applyGate(9, 10, 8, logicFn);
-                            applyGate(12, 13, 11, logicFn);
+                            applyGate(1, 2, 3, logicFn); applyGate(4, 5, 6, logicFn); applyGate(9, 10, 8, logicFn); applyGate(12, 13, 11, logicFn);
                         }
                         else if (ic.code === '7402') { 
                             let logicFn = (a,b) => !(a | b) ? 1 : 0;
-                            applyGate(2, 3, 1, logicFn);
-                            applyGate(5, 6, 4, logicFn);
-                            applyGate(8, 9, 10, logicFn);
-                            applyGate(11, 12, 13, logicFn);
+                            applyGate(2, 3, 1, logicFn); applyGate(5, 6, 4, logicFn); applyGate(8, 9, 10, logicFn); applyGate(11, 12, 13, logicFn);
                         }
                         else if (ic.code === '7404') { 
                             let logicFn = (a) => a === 1 ? 0 : 1;
-                            applyGate(1, null, 2, logicFn);
-                            applyGate(3, null, 4, logicFn);
-                            applyGate(5, null, 6, logicFn);
-                            applyGate(9, null, 8, logicFn);
-                            applyGate(11, null, 10, logicFn);
-                            applyGate(13, null, 12, logicFn);
+                            applyGate(1, null, 2, logicFn); applyGate(3, null, 4, logicFn); applyGate(5, null, 6, logicFn); applyGate(9, null, 8, logicFn); applyGate(11, null, 10, logicFn); applyGate(13, null, 12, logicFn);
                         }
                     }
                 });
-
                 if(!logicUpdated) break;
             }
 
@@ -807,19 +799,17 @@
                 leds.forEach(led => led.isOn = false);
             } else {
                 leds.forEach(led => {
-                    let v1 = logicStates[led.h1.id];
-                    let v2 = logicStates[led.h2.id];
-                    if (volt > 0 && ((v1 === 1 && v2 === 0) || (v1 === 0 && v2 === 1))) {
-                        led.isOn = true;
-                    } else {
-                        led.isOn = false;
-                    }
+                    let v1 = logicStates[led.h1.id]; let v2 = logicStates[led.h2.id];
+                    led.isOn = (volt > 0 && ((v1 === 1 && v2 === 0) || (v1 === 0 && v2 === 1)));
                 });
             }
         }
 
-        resizeCanvas(); 
-        render();
+        // تحديد وضع السحب/التحريك كوضع افتراضي على الموبايل
+        if(window.innerWidth < 1024) setMode('pan');
+        else setMode('wire');
+        
+        resizeCanvas(); render();
 
     </script>
 </body>
